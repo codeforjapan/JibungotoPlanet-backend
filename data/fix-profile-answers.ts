@@ -11,13 +11,15 @@
 // - 1件ごとに失敗しても、記録して次のプロフィールに進む
 //
 // 使い方（既定は書き込まない確認だけ。--apply を付けたときだけ書き込む）:
-//   AWS_PROFILE=footprint npx ts-node data/fix-profile-answers.ts --stage dev --report fix-report.jsonl
-//   AWS_PROFILE=footprint npx ts-node data/fix-profile-answers.ts --stage dev --report fix-report.jsonl --apply
+//   AWS_PROFILE=footprint npx ts-node --prefer-ts-exts data/fix-profile-answers.ts --stage dev --report fix-report.jsonl
+//   AWS_PROFILE=footprint npx ts-node --prefer-ts-exts data/fix-profile-answers.ts --stage dev --report fix-report.jsonl --apply
 //
 // report には1件ごとに追記する（途中で止まっても、それまでの分は残る）。
 // - type: 'before' には、書き換える項目の元の値を型を残して書く（数値は { $number: "..." }、なかった項目は absent）
 // - type: 'result' には、書き込みの結果（applied / conflict / error など）を書く
 // report にはユーザーの回答が入るので、作業が終わったら削除する（元に戻す必要がなくなるまでは、手元から出さずに保管する）
+// 古い .js を読み込まないように、他の import より先に確かめる（prefer-ts 自体は .js が読み込まれることもあるが、中身は同じ確認）
+import './prefer-ts'
 import * as fs from 'fs'
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb'
 import {
