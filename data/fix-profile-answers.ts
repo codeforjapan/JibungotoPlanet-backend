@@ -11,13 +11,15 @@
 // - 1件ごとに失敗しても、記録して次のプロフィールに進む
 //
 // 使い方（既定は書き込まない確認だけ。--apply を付けたときだけ書き込む）:
-//   AWS_PROFILE=footprint npx ts-node data/fix-profile-answers.ts --stage dev --report fix-report.jsonl
-//   AWS_PROFILE=footprint npx ts-node data/fix-profile-answers.ts --stage dev --report fix-report.jsonl --apply
+//   AWS_PROFILE=footprint npx ts-node --prefer-ts-exts data/fix-profile-answers.ts --stage dev --report fix-report.jsonl
+//   AWS_PROFILE=footprint npx ts-node --prefer-ts-exts data/fix-profile-answers.ts --stage dev --report fix-report.jsonl --apply
 //
 // report には1件ごとに追記する（途中で止まっても、それまでの分は残る）。
 // - type: 'before' には、書き換える項目の元の値を型を残して書く（数値は { $number: "..." }、なかった項目は absent）
 // - type: 'result' には、書き込みの結果（applied / conflict / error など）を書く
 // report にはユーザーの回答が入るので、作業が終わったら削除する（元に戻す必要がなくなるまでは、手元から出さずに保管する）
+// 古い .js を読み込まないように、他の import より先に確かめる
+import './prefer-ts'
 import * as fs from 'fs'
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb'
 import {
@@ -83,14 +85,6 @@ process.env.FOOTPRINT_TABLE_NAME = `${stage}JibungotoPlanetfootprint`
 process.env.PARAMETER_TABLE_NAME = `${stage}JibungotoPlanetparameter`
 process.env.OPTION_TABLE_NAME = `${stage}JibungotoPlanetoption`
 process.env.PROFILE_TABLE_NAME = tableName
-// yarn build の古い .js が残っていると、ts-node はそちらを読み込み、古い計算や validate で直してしまう
-// （tsconfig.json の preferTsExts が効かない実行のしかたをしたときのための確認）
-if (!require.resolve('../lib/lambda/profile-app').endsWith('.ts')) {
-  console.error(
-    'stale .js found in lib/. run with TS_NODE_PREFER_TS_EXTS=true or remove the .js files'
-  )
-  process.exit(1)
-}
 const { updateProfile } = require('../lib/lambda/profile-app')
 
 // DynamoDBDocumentClient.from は元のクライアントの設定を書き換えるので、クライアントは別々に作る

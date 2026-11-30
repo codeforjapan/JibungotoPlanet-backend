@@ -4,6 +4,12 @@ module.exports = {
     '**/__tests__/**/*.+(ts|tsx)',
     '**/?(*.)+(spec|test).+(ts|tsx)'
   ],
+  // yarn build の古い .js が .ts の隣に残っていても、.ts をテストする（既定では .js が先に読み込まれる）
+  moduleFileExtensions: [
+    'ts', 'mts', 'cts', 'tsx',
+    'js', 'mjs', 'cjs', 'jsx',
+    'json', 'node'
+  ],
   transform: {
     '^.+\\.(ts|tsx)$': 'ts-jest',
     // uuid v13+ は ESM のみのため、ts-jest でトランスパイル
