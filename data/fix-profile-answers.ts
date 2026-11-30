@@ -18,7 +18,7 @@
 // - type: 'before' には、書き換える項目の元の値を型を残して書く（数値は { $number: "..." }、なかった項目は absent）
 // - type: 'result' には、書き込みの結果（applied / conflict / error など）を書く
 // report にはユーザーの回答が入るので、作業が終わったら削除する（元に戻す必要がなくなるまでは、手元から出さずに保管する）
-// 古い .js を読み込まないように、他の import より先に確かめる
+// 古い .js を読み込まないように、他の import より先に確かめる（prefer-ts 自体は .js が読み込まれることもあるが、中身は同じ確認）
 import './prefer-ts'
 import * as fs from 'fs'
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb'
