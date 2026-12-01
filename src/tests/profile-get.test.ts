@@ -21,33 +21,57 @@ describe('Test profile GET and PUT without the database', () => {
     expect(resPut.statusCode).toBe(404)
   })
 
-  test('fills actionIntensityRates for profiles saved without them', async () => {
-    let saved: any
-    send.mockImplementation((async (command: any) => {
-      const name = command.constructor.name
-      if (name === 'GetCommand') {
-        return { Item: { id: 'a', shareId: 's', estimated: false } }
-      }
-      if (name === 'PutCommand') {
-        saved = command.input.Item
-        return {}
-      }
-      throw new Error('unexpected command ' + name)
-    }) as any)
+  test.each([undefined, []])(
+    'returns default actionIntensityRates when stored as %p',
+    async (stored) => {
+      send.mockResolvedValue({
+        Item: { id: 'a', estimated: true, actionIntensityRates: stored }
+      } as never)
+      const res = await request(app).get('/profiles/a')
+      expect(res.statusCode).toBe(200)
+      const rates = res.body.actionIntensityRates
+      expect(rates).toHaveLength(optionIntensityRates.length)
+      expect(rates.every((r: any) => r.value === 0)).toBe(true)
+    }
+  )
 
-    const res = await request(app)
-      .put('/profiles/a')
-      .send({
-        actionIntensityRates: [{ option: 'led', value: 1 }],
-        estimate: false
-      })
-    expect(res.statusCode).toBe(200)
-    const rates = res.body.data.actionIntensityRates
-    expect(rates).toHaveLength(optionIntensityRates.length)
-    expect(rates.find((r: any) => r.option === 'led').value).toBe(1)
-    expect(rates.find((r: any) => r.option === 'zeh').value).toBe(0)
-    expect(saved.actionIntensityRates).toEqual(rates)
-  })
+  test.each([undefined, []])(
+    'fills actionIntensityRates on PUT when stored as %p',
+    async (stored) => {
+      let saved: any
+      send.mockImplementation((async (command: any) => {
+        const name = command.constructor.name
+        if (name === 'GetCommand') {
+          return {
+            Item: {
+              id: 'a',
+              shareId: 's',
+              estimated: false,
+              actionIntensityRates: stored
+            }
+          }
+        }
+        if (name === 'PutCommand') {
+          saved = command.input.Item
+          return {}
+        }
+        throw new Error('unexpected command ' + name)
+      }) as any)
+
+      const res = await request(app)
+        .put('/profiles/a')
+        .send({
+          actionIntensityRates: [{ option: 'led', value: 1 }],
+          estimate: false
+        })
+      expect(res.statusCode).toBe(200)
+      const rates = res.body.data.actionIntensityRates
+      expect(rates).toHaveLength(optionIntensityRates.length)
+      expect(rates.find((r: any) => r.option === 'led').value).toBe(1)
+      expect(rates.find((r: any) => r.option === 'zeh').value).toBe(0)
+      expect(saved.actionIntensityRates).toEqual(rates)
+    }
+  )
 
   test('returns stored answers when recalculation fails', async () => {
     const error = jest.spyOn(console, 'error').mockImplementation(() => {})

@@ -5,6 +5,10 @@ import { estimateFood } from './actions/food'
 import { estimateOther } from './actions/other'
 import { calculateActions } from './actions/action'
 import { optionIntensityRates } from './actions/data'
+import {
+  mergeActionIntensityRates,
+  storedActionIntensityRates
+} from './actions/intensity-rates'
 
 const { DynamoDBClient } = require('@aws-sdk/client-dynamodb')
 const { DynamoDBDocumentClient, GetCommand, PutCommand } = require('@aws-sdk/lib-dynamodb')
@@ -73,7 +77,9 @@ const toResponse = (profile: any, estimate: any) => {
     region: profile.region,
     additional_info: profile.additional_info,
 
-    actionIntensityRates: profile.actionIntensityRates,
+    actionIntensityRates: storedActionIntensityRates(
+      profile.actionIntensityRates
+    ),
     mobilityAnswer: profile.mobilityAnswer,
     housingAnswer: profile.housingAnswer,
     foodAnswer: profile.foodAnswer,
@@ -143,26 +149,6 @@ app.get(path + '/:id', async (req: express.Request, res: express.Response) => {
     res.json({ error: 'Could not load item: ' + err })
   }
 })
-
-const mergeActionIntensityRates = (orgRates: any, newRates: any) => {
-  // actionIntensityRatesの展開
-  return orgRates.map((item: any) => {
-    let value = newRates?.find((air: any) => air.option === item.option)?.value
-    if (value === null || value === undefined || isNaN(value)) {
-      if (item.value === null || item.value === undefined) {
-        value = 0 // 0で初期化
-      } else {
-        value = item.value
-      }
-    }
-    return {
-      option: item.option,
-      value: Number(value),
-      defaultValue: item.defaultValue,
-      range: item.range
-    }
-  })
-}
 
 const updateProfile = async (dynamodb: any, profile: any) => {
   profile.baselines = []
@@ -274,9 +260,8 @@ app.put(path + '/:id', async (req: express.Request, res: express.Response) => {
         profile.additional_info = body.additional_info
       }
 
-      // 2022-07 の公開前に作られたプロフィールには actionIntensityRates がないので、新規作成と同じ選択肢で補う
       profile.actionIntensityRates = mergeActionIntensityRates(
-        profile.actionIntensityRates ?? optionIntensityRates,
+        storedActionIntensityRates(profile.actionIntensityRates),
         body.actionIntensityRates
       )
       profile.estimated = false
