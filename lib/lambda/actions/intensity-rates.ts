@@ -23,7 +23,7 @@ export const mergeActionIntensityRates = (orgRates: any, newRates: any) => {
 // 古いプロフィールには actionIntensityRates がないので、新規作成と同じ値で補う
 // （フロントは配列があることを前提にしている）
 // 一部の選択肢だけが欠けている場合は補わない（そろっているプロフィールの応答を変えないため）
-export const storedActionIntensityRates = (rates: any) => {
+export const withDefaultActionIntensityRates = (rates: any) => {
   return Array.isArray(rates) && rates.length > 0
     ? rates
     : mergeActionIntensityRates(optionIntensityRates, undefined)

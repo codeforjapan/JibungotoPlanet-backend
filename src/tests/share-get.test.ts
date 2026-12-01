@@ -10,6 +10,14 @@ afterEach(() => {
   send.mockReset()
 })
 
+// 34 個そろった保存済みの値（led だけ 1）
+const completeRates = optionIntensityRates.map((r) => ({
+  option: r.option,
+  value: r.option === 'led' ? 1 : 0,
+  defaultValue: r.defaultValue,
+  range: r.range
+}))
+
 describe('Test share GET without the database', () => {
   test.each([undefined, []])(
     'returns default actionIntensityRates when stored as %p',
@@ -24,4 +32,15 @@ describe('Test share GET without the database', () => {
       expect(rates.every((r: any) => r.value === 0)).toBe(true)
     }
   )
+
+  test('returns stored actionIntensityRates unchanged', async () => {
+    send.mockResolvedValue({
+      Items: [
+        { shareId: 's', estimated: true, actionIntensityRates: completeRates }
+      ]
+    } as never)
+    const res = await request(app).get('/shares/s')
+    expect(res.statusCode).toBe(200)
+    expect(res.body.actionIntensityRates).toEqual(completeRates)
+  })
 })

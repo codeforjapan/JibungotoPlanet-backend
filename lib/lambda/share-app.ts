@@ -3,7 +3,7 @@ const { DynamoDBDocumentClient, QueryCommand } = require('@aws-sdk/lib-dynamodb'
 const bodyParser = require('body-parser')
 import express from 'express'
 import { defaultBody, errorHandler, notFound } from './express-handlers'
-import { storedActionIntensityRates } from './actions/intensity-rates'
+import { withDefaultActionIntensityRates } from './actions/intensity-rates'
 
 const TABLE_NAME = process.env.TABLE_NAME || ''
 const MOCK = process.env.LOCALSTACK_HOSTNAME ? true : false
@@ -65,7 +65,7 @@ app.get(path + '/:id', async (req: express.Request, res: express.Response) => {
       if (item.estimated) {
         const profile = {
           shareId: item.shareId,
-          actionIntensityRates: storedActionIntensityRates(
+          actionIntensityRates: withDefaultActionIntensityRates(
             item.actionIntensityRates
           ),
           baselines: item.baselines,

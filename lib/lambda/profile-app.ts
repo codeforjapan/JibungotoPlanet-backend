@@ -7,7 +7,7 @@ import { calculateActions } from './actions/action'
 import { optionIntensityRates } from './actions/data'
 import {
   mergeActionIntensityRates,
-  storedActionIntensityRates
+  withDefaultActionIntensityRates
 } from './actions/intensity-rates'
 
 const { DynamoDBClient } = require('@aws-sdk/client-dynamodb')
@@ -77,7 +77,8 @@ const toResponse = (profile: any, estimate: any) => {
     region: profile.region,
     additional_info: profile.additional_info,
 
-    actionIntensityRates: storedActionIntensityRates(
+    // 補うのは応答だけで、保存はしない（GET は読むだけにして、次の PUT のときに保存される）
+    actionIntensityRates: withDefaultActionIntensityRates(
       profile.actionIntensityRates
     ),
     mobilityAnswer: profile.mobilityAnswer,
@@ -261,7 +262,7 @@ app.put(path + '/:id', async (req: express.Request, res: express.Response) => {
       }
 
       profile.actionIntensityRates = mergeActionIntensityRates(
-        storedActionIntensityRates(profile.actionIntensityRates),
+        withDefaultActionIntensityRates(profile.actionIntensityRates),
         body.actionIntensityRates
       )
       profile.estimated = false
