@@ -1,6 +1,7 @@
 import request from 'supertest'
 import { DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb'
 import app from '../../lib/lambda/profile-app'
+import { optionIntensityRates } from '../../lib/lambda/actions/data'
 
 // DynamoDB の代わりに、send を差し替えて使うテスト
 const send = jest.spyOn(DynamoDBDocumentClient.prototype, 'send' as any)
@@ -18,6 +19,34 @@ describe('Test profile GET and PUT without the database', () => {
       .put('/profiles/unknown')
       .send({ estimate: true })
     expect(resPut.statusCode).toBe(404)
+  })
+
+  test('fills actionIntensityRates for profiles saved without them', async () => {
+    let saved: any
+    send.mockImplementation((async (command: any) => {
+      const name = command.constructor.name
+      if (name === 'GetCommand') {
+        return { Item: { id: 'a', shareId: 's', estimated: false } }
+      }
+      if (name === 'PutCommand') {
+        saved = command.input.Item
+        return {}
+      }
+      throw new Error('unexpected command ' + name)
+    }) as any)
+
+    const res = await request(app)
+      .put('/profiles/a')
+      .send({
+        actionIntensityRates: [{ option: 'led', value: 1 }],
+        estimate: false
+      })
+    expect(res.statusCode).toBe(200)
+    const rates = res.body.data.actionIntensityRates
+    expect(rates).toHaveLength(optionIntensityRates.length)
+    expect(rates.find((r: any) => r.option === 'led').value).toBe(1)
+    expect(rates.find((r: any) => r.option === 'zeh').value).toBe(0)
+    expect(saved.actionIntensityRates).toEqual(rates)
   })
 
   test('returns stored answers when recalculation fails', async () => {

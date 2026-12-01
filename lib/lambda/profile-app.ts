@@ -274,8 +274,9 @@ app.put(path + '/:id', async (req: express.Request, res: express.Response) => {
         profile.additional_info = body.additional_info
       }
 
+      // 2022-07 の公開前に作られたプロフィールには actionIntensityRates がないので、新規作成と同じ選択肢で補う
       profile.actionIntensityRates = mergeActionIntensityRates(
-        profile.actionIntensityRates,
+        profile.actionIntensityRates ?? optionIntensityRates,
         body.actionIntensityRates
       )
       profile.estimated = false
