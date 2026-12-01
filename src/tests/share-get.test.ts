@@ -11,14 +11,17 @@ afterEach(() => {
 })
 
 describe('Test share GET without the database', () => {
-  test('returns default actionIntensityRates for profiles saved without them', async () => {
-    send.mockResolvedValue({
-      Items: [{ shareId: 's', estimated: true, baselines: [] }]
-    } as never)
-    const res = await request(app).get('/shares/s')
-    expect(res.statusCode).toBe(200)
-    const rates = res.body.actionIntensityRates
-    expect(rates).toHaveLength(optionIntensityRates.length)
-    expect(rates.every((r: any) => r.value === 0)).toBe(true)
-  })
+  test.each([undefined, []])(
+    'returns default actionIntensityRates when stored as %p',
+    async (stored) => {
+      send.mockResolvedValue({
+        Items: [{ shareId: 's', estimated: true, actionIntensityRates: stored }]
+      } as never)
+      const res = await request(app).get('/shares/s')
+      expect(res.statusCode).toBe(200)
+      const rates = res.body.actionIntensityRates
+      expect(rates).toHaveLength(optionIntensityRates.length)
+      expect(rates.every((r: any) => r.value === 0)).toBe(true)
+    }
+  )
 })

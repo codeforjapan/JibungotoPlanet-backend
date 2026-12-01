@@ -94,6 +94,10 @@ describe('Test profile GET and PUT without the database', () => {
     expect(res.body.baselines).toEqual([])
     expect(res.body.estimations).toEqual([])
     expect(res.body.actions).toEqual([])
+    // 再計算する経路でも、保存されていない actionIntensityRates を補って返す
+    expect(res.body.actionIntensityRates).toHaveLength(
+      optionIntensityRates.length
+    )
     expect(error).toHaveBeenCalledWith(
       'ESTIMATE_FAILED id=a',
       expect.any(Error)
@@ -126,6 +130,9 @@ describe('Test profile GET and PUT without the database', () => {
     expect(res.statusCode).toBe(200)
     expect(res.body.baselines).toEqual(baselines)
     expect(res.body.estimations).toEqual([])
+    expect(res.body.actionIntensityRates).toHaveLength(
+      optionIntensityRates.length
+    )
     expect(error).toHaveBeenCalledWith(
       'ESTIMATE_FAILED id=a',
       expect.any(Error)
