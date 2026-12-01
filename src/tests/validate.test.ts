@@ -61,4 +61,32 @@ describe('Test validate limits', () => {
       validate({ actionIntensityRates: [{ option: 'zeh', value: Infinity }] })
     ).toBe(false)
   })
+
+  test('rejects non-zero numbers too small for DynamoDB', () => {
+    expect(
+      validate({ housingAnswer: { electricityMonthlyConsumption: 1e-200 } })
+    ).toBe(false)
+    expect(validate.errors?.[0].instancePath).toBe(
+      '/housingAnswer/electricityMonthlyConsumption'
+    )
+    expect(validate({ foodAnswer: { foo: 5e-324 } })).toBe(false)
+    expect(
+      validate({ actionIntensityRates: [{ option: 'zeh', value: 1e-7 }] })
+    ).toBe(false)
+    expect(
+      validate({
+        housingAnswer: { electricityMonthlyConsumption: 0, residentCount: 1 },
+        mobilityAnswer: { trainWeeklyTravelingTime: 0.5 },
+        actionIntensityRates: [{ option: 'zeh', value: 0 }]
+      })
+    ).toBe(true)
+    expect(validate.errors).toBeNull()
+  })
+
+  test('checks only answers and rates for too small numbers', () => {
+    expect(validate({ estimate: 1e-7 })).toBe(true)
+    let deep: any = []
+    for (let i = 0; i < 40000; i++) deep = [deep]
+    expect(validate({ x: deep })).toBe(true)
+  })
 })

@@ -224,8 +224,10 @@ const estimateHousing = async (
   // ガスの使用の有無
   if (housingAnswer.useGas) {
     let gasParam = null
+    // ガスの種類がないと、計算に使う値を引けず DynamoDB がエラーを返す（種類がなければ使用量も使わない）
     if (
       hasResidentCount &&
+      housingAnswer.energyHeatIntensityKey &&
       housingAnswer.gasMonthlyConsumption != undefined &&
       housingAnswer.gasMonthlyConsumption != null &&
       housingAnswer.gasSeasonFactorKey
