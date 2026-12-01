@@ -5,6 +5,10 @@ import { estimateFood } from './actions/food'
 import { estimateOther } from './actions/other'
 import { calculateActions } from './actions/action'
 import { optionIntensityRates } from './actions/data'
+import {
+  mergeActionIntensityRates,
+  withDefaultActionIntensityRates
+} from './actions/intensity-rates'
 
 const { DynamoDBClient } = require('@aws-sdk/client-dynamodb')
 const { DynamoDBDocumentClient, GetCommand, PutCommand } = require('@aws-sdk/lib-dynamodb')
@@ -73,7 +77,10 @@ const toResponse = (profile: any, estimate: any) => {
     region: profile.region,
     additional_info: profile.additional_info,
 
-    actionIntensityRates: profile.actionIntensityRates,
+    // 補うのは応答だけで、保存はしない（GET は読むだけにして、次の PUT のときに保存される）
+    actionIntensityRates: withDefaultActionIntensityRates(
+      profile.actionIntensityRates
+    ),
     mobilityAnswer: profile.mobilityAnswer,
     housingAnswer: profile.housingAnswer,
     foodAnswer: profile.foodAnswer,
@@ -143,26 +150,6 @@ app.get(path + '/:id', async (req: express.Request, res: express.Response) => {
     res.json({ error: 'Could not load item: ' + err })
   }
 })
-
-const mergeActionIntensityRates = (orgRates: any, newRates: any) => {
-  // actionIntensityRatesの展開
-  return orgRates.map((item: any) => {
-    let value = newRates?.find((air: any) => air.option === item.option)?.value
-    if (value === null || value === undefined || isNaN(value)) {
-      if (item.value === null || item.value === undefined) {
-        value = 0 // 0で初期化
-      } else {
-        value = item.value
-      }
-    }
-    return {
-      option: item.option,
-      value: Number(value),
-      defaultValue: item.defaultValue,
-      range: item.range
-    }
-  })
-}
 
 const updateProfile = async (dynamodb: any, profile: any) => {
   profile.baselines = []
@@ -275,7 +262,7 @@ app.put(path + '/:id', async (req: express.Request, res: express.Response) => {
       }
 
       profile.actionIntensityRates = mergeActionIntensityRates(
-        profile.actionIntensityRates,
+        withDefaultActionIntensityRates(profile.actionIntensityRates),
         body.actionIntensityRates
       )
       profile.estimated = false
