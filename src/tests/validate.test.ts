@@ -145,19 +145,23 @@ describe('Test validate limits', () => {
     }
   })
 
-  test('limits the size of answers and additional_info in bytes', () => {
+  const emoji = (n: number) => '😀'.repeat(n)
+  const bigAnswer = (count: number) => {
+    const a: any = {}
+    for (let i = 0; i < count; i++) a[emoji(60) + i] = emoji(200)
+    return a
+  }
+
+  test.each(ANSWER_KEYS)('limits the size of %s in bytes', (answerKey) => {
     // 絵文字は 1 文字 4 バイト。文字数の上限を守っていても、バイト数の上限を超えるものは 400
-    const emoji = (n: number) => '😀'.repeat(n)
-    const answer = (count: number) => {
-      const a: any = {}
-      for (let i = 0; i < count; i++) a[emoji(60) + i] = emoji(200)
-      return a
-    }
-    expect(validate({ foodAnswer: answer(50) })).toBe(true)
-    expect(validate({ foodAnswer: answer(70) })).toBe(false)
+    expect(validate({ [answerKey]: bigAnswer(50) })).toBe(true)
+    expect(validate({ [answerKey]: bigAnswer(70) })).toBe(false)
     expect(validate.errors?.[0].keyword).toBe('maxBytes')
-    expect(validate({ additional_info: answer(3) })).toBe(true)
-    expect(validate({ additional_info: answer(5) })).toBe(false)
+  })
+
+  test('limits the size of additional_info in bytes', () => {
+    expect(validate({ additional_info: bigAnswer(3) })).toBe(true)
+    expect(validate({ additional_info: bigAnswer(5) })).toBe(false)
   })
 
   test('keeps the largest valid profile under the DynamoDB item limit', () => {
