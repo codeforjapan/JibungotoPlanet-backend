@@ -105,6 +105,9 @@ const fixValue = (key: string, def: any, raw: any) => {
   return { keep: false }
 }
 
+// 項目名（constructor・__proto__・65 文字以上）や項目の数・大きさが validate の条件に合わない回答は直さない。
+// 直した後の validate で invalid になり、直せないプロフィールとして記録される（prd・dev とも該当 0 件）。
+// additional_info も直さず、直した後の確認（isValidAfterFix）でも調べない
 // 1つの回答（housingAnswer など）を直す。直した内容と、直した後の回答を返す
 export const fixAnswer = (answerKey: string, answer: any) => {
   const { properties, additionalProperties } = schema.properties[answerKey]

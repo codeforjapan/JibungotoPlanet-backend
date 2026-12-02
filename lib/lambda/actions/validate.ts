@@ -346,6 +346,29 @@ const findTooSmallNumber = (data: any): string | null => {
   return null
 }
 
+// 回答 1 つ・additional_info の大きさ（UTF-8 の JSON のバイト数）の上限。文字数の上限だけでは、絵文字などの
+// 多バイト文字で大きくなり、回答ごとに PUT を重ねると 1 件が DynamoDB の上限 400KB を超えて保存できなくなる。
+// 回答 4 つで 240KB、計算結果などを足しても 400KB に収まる（JSON は DynamoDB での大きさより大きく数える）
+const MAX_ANSWER_BYTES = 60 * 1024
+const MAX_ADDITIONAL_INFO_BYTES = 4 * 1024
+
+const findTooLarge = (data: any) => {
+  for (const [key, limit] of [
+    ...ANSWER_KEYS.map((k) => [k, MAX_ANSWER_BYTES] as const),
+    ['additional_info', MAX_ADDITIONAL_INFO_BYTES] as const
+  ]) {
+    const value = data?.[key]
+    if (
+      value !== undefined &&
+      value !== null &&
+      Buffer.byteLength(JSON.stringify(value), 'utf8') > limit
+    ) {
+      return { instancePath: `/${key}`, limit }
+    }
+  }
+  return null
+}
+
 const validate = Object.assign(
   (data: any) => {
     if (!validateSchema(data)) {
@@ -361,6 +384,19 @@ const validate = Object.assign(
           keyword: 'minAbsNumber',
           params: { limit: MIN_ABS_NUMBER },
           message: `must be 0 or at least ${MIN_ABS_NUMBER} in absolute value`
+        }
+      ]
+      return false
+    }
+    const tooLarge = findTooLarge(data)
+    if (tooLarge !== null) {
+      validate.errors = [
+        {
+          instancePath: tooLarge.instancePath,
+          schemaPath: '#/maxBytes',
+          keyword: 'maxBytes',
+          params: { limit: tooLarge.limit },
+          message: `must be at most ${tooLarge.limit} bytes as JSON`
         }
       ]
       return false
