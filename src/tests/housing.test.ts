@@ -112,4 +112,24 @@ describe('Test housing estimation', () => {
     expect(valueOf(estimations, 'urban-gas')).toBe(10)
     expect(valueOf(estimations, 'lpg')).toBe(10)
   })
+
+  test('keeps the same result when the gas type is unknown', async () => {
+    const gas = { ...answer, residentCount: 2 }
+    const known = await estimateHousing(
+      dynamodb,
+      { ...gas, energyHeatIntensityKey: 'unknown' },
+      undefined,
+      'footprint',
+      'parameter'
+    )
+    const missing = await estimateHousing(
+      dynamodb,
+      { ...gas, energyHeatIntensityKey: undefined },
+      undefined,
+      'footprint',
+      'parameter'
+    )
+    // 種類が「わからない」ときも、種類がないときも、ガスはベースラインのまま
+    expect(known.estimations).toEqual(missing.estimations)
+  })
 })

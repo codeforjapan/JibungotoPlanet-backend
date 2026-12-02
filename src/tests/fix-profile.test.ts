@@ -79,6 +79,17 @@ describe('Test fixing stored profiles', () => {
     const { updates } = fixProfile(profile)
     expect(updates.housingAnswer).toEqual({ gasMonthlyConsumption: 0 })
     expect(isValidAfterFix(profile, updates).valid).toBe(true)
+
+    // スクリプトは wrapNumbers で読むので、NumberValue のままでも同じく直す
+    const wrapped = {
+      housingAnswer: {
+        electricityMonthlyConsumption: new NumberValue('1E-7'),
+        gasMonthlyConsumption: new NumberValue('0.000001')
+      }
+    }
+    expect(fixProfile(wrapped).updates.housingAnswer).toEqual({
+      gasMonthlyConsumption: 0.000001
+    })
   })
 
   test('keeps legacy keys unless their numbers are too large', () => {
