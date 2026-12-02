@@ -105,6 +105,11 @@ const fixValue = (key: string, def: any, raw: any) => {
   return { keep: false }
 }
 
+// 値は 1 つずつ直す（schema にない項目でも、201 文字以上の文字列は消し、数値は上限の 1.2 倍までは上限に寄せ、それを超えれば消す）。
+// 項目名（constructor・__proto__・65 文字以上）・項目の数・回答の大きさ・additional_info は直さない。
+// ほかの値を直す対象になったプロフィールで、これらが validate の条件に合わないと、直した後の確認（isValidAfterFix）で
+// invalid になり、直さずに直せないプロフィールとして記録される。これらだけが合わないプロフィールは、直す対象にならず記録もされない
+// （prd・dev とも該当 0 件。additional_info を持つプロフィールは prd に 0 件なので、ほかの値を直せる場合も飛ばす今の動きにしておく）
 // 1つの回答（housingAnswer など）を直す。直した内容と、直した後の回答を返す
 export const fixAnswer = (answerKey: string, answer: any) => {
   const { properties, additionalProperties } = schema.properties[answerKey]
@@ -170,7 +175,9 @@ export const isValidAfterFix = (profile: any, updates: any) => {
   for (const key of [
     ...ANSWER_KEYS,
     ...TOP_LEVEL_KEYS,
-    'actionIntensityRates'
+    'actionIntensityRates',
+    // 本番のフロント（main）は PUT で additional_info も送り返すので、一緒に確かめる
+    'additional_info'
   ]) {
     const value = key in updates ? updates[key] : toPlain(profile[key])
     if (value !== undefined) body[key] = value

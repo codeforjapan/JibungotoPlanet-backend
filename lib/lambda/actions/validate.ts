@@ -7,8 +7,18 @@ const ajv = new Ajv({ allowUnionTypes: true })
 const legacyAnswer = {
   type: ['string', 'number', 'boolean'],
   minimum: -1000000,
-  maximum: 1000000
+  maximum: 1000000,
+  maxLength: 200
 }
+
+// 項目名を限る。constructor は DynamoDB への変換（marshall）で例外になって 500 になり、
+// __proto__ は黙って消える。長さと項目の数も限らないと、PUT を重ねて 1 件が DynamoDB の上限 400KB を超えうる
+const propertyNames = {
+  minLength: 1,
+  maxLength: 64,
+  not: { enum: ['constructor', '__proto__'] }
+}
+const MAX_ANSWER_PROPERTIES = 100
 
 const schema = {
   type: 'object',
@@ -22,6 +32,21 @@ const schema = {
       type: 'string',
       pattern:
         '^hokkaido$|^tohoku$|^kanto$|^tokai$|^kinki$|^chugoku$|^sikoku$|^kyusyu$|^okinawa$'
+    },
+
+    // アンケートとの連携で使う ID（monitorId など）。中身を限らないと、
+    // 極端な数値や深い入れ子、大きすぎる値が DynamoDB に保存できず 500 になるため、平らな小さい値だけにする
+    // null は PUT で無視される。これまで受け付けていたので、引き続き受け付ける
+    additional_info: {
+      type: ['object', 'null'],
+      propertyNames,
+      maxProperties: 20,
+      additionalProperties: {
+        type: ['string', 'number', 'boolean', 'null'],
+        maxLength: 200,
+        minimum: -1000000,
+        maximum: 1000000
+      }
     },
 
     // 数値の回答には上限を設ける。
@@ -79,7 +104,9 @@ const schema = {
           pattern: '^northeast$|^middle$|^southwest$|^unknown$'
         }
       },
-      additionalProperties: legacyAnswer
+      additionalProperties: legacyAnswer,
+      propertyNames,
+      maxProperties: MAX_ANSWER_PROPERTIES
     },
 
     mobilityAnswer: {
@@ -159,7 +186,9 @@ const schema = {
           maximum: 24 * 365
         }
       },
-      additionalProperties: legacyAnswer
+      additionalProperties: legacyAnswer,
+      propertyNames,
+      maxProperties: MAX_ANSWER_PROPERTIES
     },
 
     foodAnswer: {
@@ -220,7 +249,9 @@ const schema = {
           pattern: '^5k-less$|^5k-10k$|^10k-20k$|^20k-50k$|^50k-more$|^unknown$'
         }
       },
-      additionalProperties: legacyAnswer
+      additionalProperties: legacyAnswer,
+      propertyNames,
+      maxProperties: MAX_ANSWER_PROPERTIES
     },
 
     otherAnswer: {
@@ -263,7 +294,9 @@ const schema = {
             '^10k-less$|^10k-30k$|^30k-50k$|^50k-100k$|^100k-200k$|^200k-more$|^unknown$'
         }
       },
-      additionalProperties: legacyAnswer
+      additionalProperties: legacyAnswer,
+      propertyNames,
+      maxProperties: MAX_ANSWER_PROPERTIES
     },
 
     // 実施率は0〜1
@@ -295,9 +328,9 @@ const ANSWER_KEYS = [
 export const isTooSmallNumber = (value: unknown) =>
   typeof value === 'number' && value !== 0 && Math.abs(value) < MIN_ABS_NUMBER
 
-// 保存される回答と実施率だけを調べる。schema を通った後なので、入れ子は深くならない
+// 保存される回答・additional_info・実施率だけを調べる。schema を通った後なので、入れ子は深くならない
 const findTooSmallNumber = (data: any): string | null => {
-  for (const answerKey of ANSWER_KEYS) {
+  for (const answerKey of [...ANSWER_KEYS, 'additional_info']) {
     for (const [key, value] of Object.entries(data?.[answerKey] ?? {})) {
       if (isTooSmallNumber(value)) return `/${answerKey}/${key}`
     }
@@ -308,6 +341,29 @@ const findTooSmallNumber = (data: any): string | null => {
       if (isTooSmallNumber(rate?.value)) {
         return `/actionIntensityRates/${index}/value`
       }
+    }
+  }
+  return null
+}
+
+// 回答 1 つ・additional_info の大きさ（UTF-8 の JSON のバイト数）の上限。文字数の上限だけでは、絵文字などの
+// 多バイト文字で大きくなり、回答ごとに PUT を重ねると 1 件が DynamoDB の上限 400KB を超えて保存できなくなる。
+// 回答 4 つで 240KB、計算結果などを足しても 400KB に収まる（JSON は DynamoDB での大きさより大きく数える）
+const MAX_ANSWER_BYTES = 60 * 1024
+const MAX_ADDITIONAL_INFO_BYTES = 4 * 1024
+
+const findTooLarge = (data: any) => {
+  for (const [key, limit] of [
+    ...ANSWER_KEYS.map((k) => [k, MAX_ANSWER_BYTES] as const),
+    ['additional_info', MAX_ADDITIONAL_INFO_BYTES] as const
+  ]) {
+    const value = data?.[key]
+    if (
+      value !== undefined &&
+      value !== null &&
+      Buffer.byteLength(JSON.stringify(value), 'utf8') > limit
+    ) {
+      return { instancePath: `/${key}`, limit }
     }
   }
   return null
@@ -328,6 +384,19 @@ const validate = Object.assign(
           keyword: 'minAbsNumber',
           params: { limit: MIN_ABS_NUMBER },
           message: `must be 0 or at least ${MIN_ABS_NUMBER} in absolute value`
+        }
+      ]
+      return false
+    }
+    const tooLarge = findTooLarge(data)
+    if (tooLarge !== null) {
+      validate.errors = [
+        {
+          instancePath: tooLarge.instancePath,
+          schemaPath: '#/maxBytes',
+          keyword: 'maxBytes',
+          params: { limit: tooLarge.limit },
+          message: `must be at most ${tooLarge.limit} bytes as JSON`
         }
       ]
       return false

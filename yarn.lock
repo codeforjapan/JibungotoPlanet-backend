@@ -459,7 +459,7 @@
     "@smithy/types" "^4.12.0"
     tslib "^2.6.2"
 
-"@aws-sdk/util-dynamodb@3.980.0":
+"@aws-sdk/util-dynamodb@3.980.0", "@aws-sdk/util-dynamodb@^3.980.0":
   version "3.980.0"
   resolved "https://registry.yarnpkg.com/@aws-sdk/util-dynamodb/-/util-dynamodb-3.980.0.tgz#9b010f0e7287f514283206b691e76e2f09079779"
   integrity sha512-jG/yzr/JLFl7II9TTDWRKJRHThTXYNDYy694bRTj7JCXCU/Gb11ir5fJ7sV6FhlR9LrIaDb7Fft3RifvEnZcSQ==

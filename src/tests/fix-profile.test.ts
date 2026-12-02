@@ -106,6 +106,22 @@ describe('Test fixing stored profiles', () => {
     })
   })
 
+  test('removes legacy strings longer than 200 characters', () => {
+    const { updates } = fixProfile({
+      otherAnswer: { note: 'a'.repeat(201), memo: 'a'.repeat(200) }
+    })
+    expect(updates.otherAnswer).toEqual({ memo: 'a'.repeat(200) })
+  })
+
+  test('checks additional_info after fixing', () => {
+    const profile = { additional_info: { x: 'a'.repeat(201) } }
+    const { updates } = fixProfile(profile)
+    expect(isValidAfterFix(profile, updates).valid).toBe(false)
+    expect(
+      isValidAfterFix({ additional_info: { monitorId: 'a' } }, {}).valid
+    ).toBe(true)
+  })
+
   test('treats keys like constructor as legacy keys', () => {
     const { updates, changes } = fixProfile({
       housingAnswer: { constructor: 1, toString: 'x', valueOf: 1e20 }
