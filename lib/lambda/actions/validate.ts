@@ -24,6 +24,19 @@ const schema = {
         '^hokkaido$|^tohoku$|^kanto$|^tokai$|^kinki$|^chugoku$|^sikoku$|^kyusyu$|^okinawa$'
     },
 
+    // アンケートとの連携で使う ID（monitorId など）。中身を限らないと、
+    // 極端な数値や深い入れ子、大きすぎる値が DynamoDB に保存できず 500 になるため、平らな小さい値だけにする
+    additional_info: {
+      type: 'object',
+      maxProperties: 20,
+      additionalProperties: {
+        type: ['string', 'number', 'boolean', 'null'],
+        maxLength: 200,
+        minimum: -1000000,
+        maximum: 1000000
+      }
+    },
+
     // 数値の回答には上限を設ける。
     // 上限がないと極端な値（1e20 など）から計算した値が DynamoDB に保存できず、プロフィールが壊れるため
     housingAnswer: {
@@ -295,9 +308,9 @@ const ANSWER_KEYS = [
 export const isTooSmallNumber = (value: unknown) =>
   typeof value === 'number' && value !== 0 && Math.abs(value) < MIN_ABS_NUMBER
 
-// 保存される回答と実施率だけを調べる。schema を通った後なので、入れ子は深くならない
+// 保存される回答・additional_info・実施率だけを調べる。schema を通った後なので、入れ子は深くならない
 const findTooSmallNumber = (data: any): string | null => {
-  for (const answerKey of ANSWER_KEYS) {
+  for (const answerKey of [...ANSWER_KEYS, 'additional_info']) {
     for (const [key, value] of Object.entries(data?.[answerKey] ?? {})) {
       if (isTooSmallNumber(value)) return `/${answerKey}/${key}`
     }

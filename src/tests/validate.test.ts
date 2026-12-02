@@ -89,4 +89,20 @@ describe('Test validate limits', () => {
     for (let i = 0; i < 40000; i++) deep = [deep]
     expect(validate({ x: deep })).toBe(true)
   })
+
+  test('limits additional_info to small flat values', () => {
+    expect(
+      validate({
+        additional_info: { monitorId: 'abc123', enqId: null, ResponseID: 12 }
+      })
+    ).toBe(true)
+    expect(validate({ additional_info: { x: { y: 1 } } })).toBe(false)
+    expect(validate({ additional_info: { x: 1e20 } })).toBe(false)
+    expect(validate({ additional_info: { x: 1e-200 } })).toBe(false)
+    expect(validate({ additional_info: { x: 'a'.repeat(201) } })).toBe(false)
+    expect(validate({ additional_info: 'x' })).toBe(false)
+    const many: any = {}
+    for (let i = 0; i < 21; i++) many['k' + i] = 1
+    expect(validate({ additional_info: many })).toBe(false)
+  })
 })
