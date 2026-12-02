@@ -1,4 +1,4 @@
-import Ajv from 'ajv'
+import Ajv, { ErrorObject } from 'ajv'
 
 const ajv = new Ajv({ allowUnionTypes: true })
 
@@ -280,6 +280,62 @@ const schema = {
   additionalProperties: true
 }
 
-const validate = ajv.compile(schema)
+const validateSchema = ajv.compile(schema)
+
+// DynamoDB は絶対値が 1e-130 未満の数値を保存できない（計算した値も同じく小さくなる）。
+// 回答としても意味のない値なので、0 以外で絶対値が 1e-6 未満の数値は受け付けない
+const MIN_ABS_NUMBER = 1e-6
+const ANSWER_KEYS = [
+  'housingAnswer',
+  'mobilityAnswer',
+  'foodAnswer',
+  'otherAnswer'
+]
+
+export const isTooSmallNumber = (value: unknown) =>
+  typeof value === 'number' && value !== 0 && Math.abs(value) < MIN_ABS_NUMBER
+
+// 保存される回答と実施率だけを調べる。schema を通った後なので、入れ子は深くならない
+const findTooSmallNumber = (data: any): string | null => {
+  for (const answerKey of ANSWER_KEYS) {
+    for (const [key, value] of Object.entries(data?.[answerKey] ?? {})) {
+      if (isTooSmallNumber(value)) return `/${answerKey}/${key}`
+    }
+  }
+  const rates = data?.actionIntensityRates
+  if (Array.isArray(rates)) {
+    for (const [index, rate] of rates.entries()) {
+      if (isTooSmallNumber(rate?.value)) {
+        return `/actionIntensityRates/${index}/value`
+      }
+    }
+  }
+  return null
+}
+
+const validate = Object.assign(
+  (data: any) => {
+    if (!validateSchema(data)) {
+      validate.errors = validateSchema.errors
+      return false
+    }
+    const instancePath = findTooSmallNumber(data)
+    if (instancePath !== null) {
+      validate.errors = [
+        {
+          instancePath,
+          schemaPath: '#/minAbsNumber',
+          keyword: 'minAbsNumber',
+          params: { limit: MIN_ABS_NUMBER },
+          message: `must be 0 or at least ${MIN_ABS_NUMBER} in absolute value`
+        }
+      ]
+      return false
+    }
+    validate.errors = null
+    return true
+  },
+  { errors: null as ErrorObject[] | null | undefined, schema }
+)
 
 export { validate }

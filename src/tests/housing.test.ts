@@ -90,4 +90,46 @@ describe('Test housing estimation', () => {
     expect(Number.isFinite(valueOf(estimations, 'rent'))).toBe(true)
     expect(valueOf(estimations, 'rent')).toBe((2 / (10 + 10)) * 10)
   })
+
+  test('skips the gas amount without the gas type', async () => {
+    const { estimations } = await estimateHousing(
+      {
+        send: async (command: any) => {
+          // DynamoDB はキーが undefined だとエラーを返す
+          if (command.input.Key && command.input.Key.key === undefined) {
+            throw new Error('ValidationException: missing key')
+          }
+          return dynamodb.send(command)
+        }
+      } as any,
+      { ...answer, residentCount: 2, energyHeatIntensityKey: undefined },
+      undefined,
+      'footprint',
+      'parameter'
+    )
+    expect(valueOf(estimations, 'electricity')).toBe((300 * 2) / 2)
+    // ガスの種類がわからないので、ガスはベースラインのまま
+    expect(valueOf(estimations, 'urban-gas')).toBe(10)
+    expect(valueOf(estimations, 'lpg')).toBe(10)
+  })
+
+  test('keeps the same result when the gas type is unknown', async () => {
+    const gas = { ...answer, residentCount: 2 }
+    const known = await estimateHousing(
+      dynamodb,
+      { ...gas, energyHeatIntensityKey: 'unknown' },
+      undefined,
+      'footprint',
+      'parameter'
+    )
+    const missing = await estimateHousing(
+      dynamodb,
+      { ...gas, energyHeatIntensityKey: undefined },
+      undefined,
+      'footprint',
+      'parameter'
+    )
+    // 種類が「わからない」ときも、種類がないときも、ガスはベースラインのまま
+    expect(known.estimations).toEqual(missing.estimations)
+  })
 })

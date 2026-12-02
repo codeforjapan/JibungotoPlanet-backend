@@ -5,7 +5,7 @@
 // - 住居人数は、寄せると推定値が変わってしまうので、範囲外なら消す
 import Ajv from 'ajv'
 import { NumberValue } from '@aws-sdk/lib-dynamodb'
-import { validate } from '../lib/lambda/actions/validate'
+import { isTooSmallNumber, validate } from '../lib/lambda/actions/validate'
 
 export const ANSWER_KEYS = [
   'housingAnswer',
@@ -84,6 +84,10 @@ export const hasUnsafeNumber = (value: any): boolean => {
 // 1つの値を直す。残すなら { keep: true, value }、消すなら { keep: false }
 const fixValue = (key: string, def: any, raw: any) => {
   const value = toPlain(raw)
+  // 0 以外で絶対値が小さすぎる数値は DynamoDB に保存できない値のもとになり、回答としても意味がないので消す
+  if (isTooSmallNumber(value)) {
+    return { keep: false }
+  }
   if (validatorOf(def)(value)) {
     return { keep: true, value }
   }
