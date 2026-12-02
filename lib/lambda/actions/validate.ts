@@ -1,4 +1,4 @@
-import Ajv from 'ajv'
+import Ajv, { ErrorObject } from 'ajv'
 
 const ajv = new Ajv({ allowUnionTypes: true })
 
@@ -292,20 +292,20 @@ const ANSWER_KEYS = [
   'otherAnswer'
 ]
 
-const isTooSmall = (value: unknown) =>
+export const isTooSmallNumber = (value: unknown) =>
   typeof value === 'number' && value !== 0 && Math.abs(value) < MIN_ABS_NUMBER
 
 // 保存される回答と実施率だけを調べる。schema を通った後なので、入れ子は深くならない
 const findTooSmallNumber = (data: any): string | null => {
   for (const answerKey of ANSWER_KEYS) {
     for (const [key, value] of Object.entries(data?.[answerKey] ?? {})) {
-      if (isTooSmall(value)) return `/${answerKey}/${key}`
+      if (isTooSmallNumber(value)) return `/${answerKey}/${key}`
     }
   }
   const rates = data?.actionIntensityRates
   if (Array.isArray(rates)) {
     for (const [index, rate] of rates.entries()) {
-      if (isTooSmall(rate?.value)) {
+      if (isTooSmallNumber(rate?.value)) {
         return `/actionIntensityRates/${index}/value`
       }
     }
@@ -335,7 +335,7 @@ const validate = Object.assign(
     validate.errors = null
     return true
   },
-  { errors: null as any, schema }
+  { errors: null as ErrorObject[] | null | undefined, schema }
 )
 
 export { validate }

@@ -67,6 +67,20 @@ describe('Test fixing stored profiles', () => {
     expect(updates.housingAnswer).toEqual({})
   })
 
+  test('removes non-zero numbers too small to store', () => {
+    const profile = {
+      housingAnswer: {
+        residentCount: 20,
+        electricityMonthlyConsumption: 1e-7,
+        foo: -1e-200,
+        gasMonthlyConsumption: 0
+      }
+    }
+    const { updates } = fixProfile(profile)
+    expect(updates.housingAnswer).toEqual({ gasMonthlyConsumption: 0 })
+    expect(isValidAfterFix(profile, updates).valid).toBe(true)
+  })
+
   test('keeps legacy keys unless their numbers are too large', () => {
     const { updates } = fixProfile({
       mobilityAnswer: {
