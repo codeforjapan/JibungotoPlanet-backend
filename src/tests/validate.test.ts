@@ -180,7 +180,8 @@ describe('Test validate limits', () => {
         .split('\n')
         .slice(1)
         .map((line) => line.split(','))
-    // 計算結果は多めに数える: footprint.csv の全行を baselines と estimations に、option.csv の全行を actions に入れる
+    // 計算結果は多めに数える: footprint.csv の全行を baselines と estimations に、option.csv の全行を actions に入れる。
+    // （DynamoDB の footprint・option テーブルの行数が CSV と同じことを前提にする。余裕は約 2 倍ある）
     const estimates = readCsv('footprint.csv').map(
       ([dirDomain, itemType, subdomain, value, unit]) => {
         const [domain, item, type] = `${dirDomain}_${itemType}`
@@ -238,5 +239,14 @@ describe('Test validate limits', () => {
     ).toBe(true)
     expect(validate({ additional_info: { b: 1000001 } })).toBe(false)
     expect(validate({ additional_info: ['x'] })).toBe(false)
+  })
+
+  test('estimates item sizes as DynamoDB documents', () => {
+    // 名前 1 バイト + Map 3 バイト
+    expect(itemSize({ a: {} })).toBe(4)
+    // 名前 1 + 文字列 3 バイト（あ）
+    expect(itemSize({ a: 'あ' })).toBe(4)
+    // 名前 1 + List 3 + 要素 (1 + 数値 2)
+    expect(itemSize({ a: [12] })).toBe(7)
   })
 })
