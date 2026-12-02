@@ -7,8 +7,18 @@ const ajv = new Ajv({ allowUnionTypes: true })
 const legacyAnswer = {
   type: ['string', 'number', 'boolean'],
   minimum: -1000000,
-  maximum: 1000000
+  maximum: 1000000,
+  maxLength: 200
 }
+
+// 項目名を限る。constructor は DynamoDB への変換（marshall）で例外になって 500 になり、
+// __proto__ は黙って消える。長さと項目の数も限らないと、PUT を重ねて 1 件が DynamoDB の上限 400KB を超えうる
+const propertyNames = {
+  minLength: 1,
+  maxLength: 64,
+  not: { enum: ['constructor', '__proto__'] }
+}
+const MAX_ANSWER_PROPERTIES = 100
 
 const schema = {
   type: 'object',
@@ -26,8 +36,10 @@ const schema = {
 
     // アンケートとの連携で使う ID（monitorId など）。中身を限らないと、
     // 極端な数値や深い入れ子、大きすぎる値が DynamoDB に保存できず 500 になるため、平らな小さい値だけにする
+    // null は PUT で無視される。これまで受け付けていたので、引き続き受け付ける
     additional_info: {
-      type: 'object',
+      type: ['object', 'null'],
+      propertyNames,
       maxProperties: 20,
       additionalProperties: {
         type: ['string', 'number', 'boolean', 'null'],
@@ -92,7 +104,9 @@ const schema = {
           pattern: '^northeast$|^middle$|^southwest$|^unknown$'
         }
       },
-      additionalProperties: legacyAnswer
+      additionalProperties: legacyAnswer,
+      propertyNames,
+      maxProperties: MAX_ANSWER_PROPERTIES
     },
 
     mobilityAnswer: {
@@ -172,7 +186,9 @@ const schema = {
           maximum: 24 * 365
         }
       },
-      additionalProperties: legacyAnswer
+      additionalProperties: legacyAnswer,
+      propertyNames,
+      maxProperties: MAX_ANSWER_PROPERTIES
     },
 
     foodAnswer: {
@@ -233,7 +249,9 @@ const schema = {
           pattern: '^5k-less$|^5k-10k$|^10k-20k$|^20k-50k$|^50k-more$|^unknown$'
         }
       },
-      additionalProperties: legacyAnswer
+      additionalProperties: legacyAnswer,
+      propertyNames,
+      maxProperties: MAX_ANSWER_PROPERTIES
     },
 
     otherAnswer: {
@@ -276,7 +294,9 @@ const schema = {
             '^10k-less$|^10k-30k$|^30k-50k$|^50k-100k$|^100k-200k$|^200k-more$|^unknown$'
         }
       },
-      additionalProperties: legacyAnswer
+      additionalProperties: legacyAnswer,
+      propertyNames,
+      maxProperties: MAX_ANSWER_PROPERTIES
     },
 
     // 実施率は0〜1

@@ -105,4 +105,34 @@ describe('Test validate limits', () => {
     for (let i = 0; i < 21; i++) many['k' + i] = 1
     expect(validate({ additional_info: many })).toBe(false)
   })
+
+  test('limits key names, string lengths and item counts', () => {
+    for (const key of ['constructor', '__proto__', '', 'k'.repeat(65)]) {
+      expect(
+        validate({ foodAnswer: JSON.parse(`{${JSON.stringify(key)}: 1}`) })
+      ).toBe(false)
+      expect(
+        validate({
+          additional_info: JSON.parse(`{${JSON.stringify(key)}: "x"}`)
+        })
+      ).toBe(false)
+    }
+    expect(
+      validate({ foodAnswer: { ['k'.repeat(64)]: 'a'.repeat(200) } })
+    ).toBe(true)
+    expect(validate({ foodAnswer: { foo: 'a'.repeat(201) } })).toBe(false)
+    const many: any = {}
+    for (let i = 0; i < 101; i++) many['k' + i] = 1
+    expect(validate({ otherAnswer: many })).toBe(false)
+  })
+
+  test('accepts null, empty and boundary additional_info', () => {
+    expect(validate({ additional_info: null })).toBe(true)
+    expect(validate({ additional_info: {} })).toBe(true)
+    expect(
+      validate({ additional_info: { a: 'a'.repeat(200), b: 1000000 } })
+    ).toBe(true)
+    expect(validate({ additional_info: { b: 1000001 } })).toBe(false)
+    expect(validate({ additional_info: ['x'] })).toBe(false)
+  })
 })
