@@ -93,7 +93,7 @@ export class ApiGatewayStack extends Stack {
       }
     )
     // ドメインの直下だけに対応付ける。
-    // ステージ名の下（/prd/... など）にも対応付けると、Lambda に渡るパスにステージ名が残り、Express のどのルートにも合わない
+    // ステージ名の下（/prd/... など）の URL は、Express の Lambda ではどのルートにも合わず 404 になる（動くのは /hello だけだった）
     new BasePathMapping(
       this,
       `${props.stage}${props.serviceName}firstPathMapping`,
