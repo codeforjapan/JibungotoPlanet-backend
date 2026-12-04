@@ -92,8 +92,9 @@ export class ApiGatewayStack extends Stack {
         endpointType: EndpointType.REGIONAL
       }
     )
-    // ドメインの直下だけに対応付ける。
-    // ステージ名の下（/prd/... など）には対応付けない。対応付けても、Lambda に渡るパスからステージ名が正しく外れず、Express のどのルートにも合わない
+    // ドメインの直下だけに対応付け、ステージ名の下（/prd/... など）には対応付けない。
+    // 対応付けても、serverless-express がステージ名を正しく外せず、Express のどのルートにも合わない。
+    // （/hello は Express ではないので動くが、使われていなかった）
     new BasePathMapping(
       this,
       `${props.stage}${props.serviceName}firstPathMapping`,
